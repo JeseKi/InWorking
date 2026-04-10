@@ -46,6 +46,8 @@ function draftsFromDefinitions(
 }
 
 function App() {
+  const isFocusMode =
+    new URLSearchParams(window.location.search).get("mode") === "focus";
   const [dashboard, setDashboard] = useState<DashboardState | null>(null);
   const [drafts, setDrafts] = useState<WorkspaceDraft[]>([]);
   const [error, setError] = useState("");
@@ -132,18 +134,40 @@ function App() {
     }
   }
 
+  async function enterFocusMode() {
+    try {
+      await invoke("enter_focus_mode");
+    } catch (focusError) {
+      setError(
+        focusError instanceof Error ? focusError.message : "进入小窗失败",
+      );
+    }
+  }
+
+  async function exitFocusMode() {
+    try {
+      await invoke("exit_focus_mode");
+    } catch (focusError) {
+      setError(
+        focusError instanceof Error ? focusError.message : "退出小窗失败",
+      );
+    }
+  }
+
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${isFocusMode ? "pinned-mode" : ""}`}>
       <section className="toolbar">
         <div className="title-block">
-          <h1>工作调度中心</h1>
-          <span
-            className={`status-badge ${
-              dashboard?.codexHooksReady ? "status-working" : "status-idle"
-            }`}
-          >
-            {dashboard?.codexHooksReady ? "Codex Hooks 已就绪" : "Codex Hooks 未就绪"}
-          </span>
+          <h1>{isFocusMode ? "工作状态" : "工作调度中心"}</h1>
+          {!isFocusMode ? (
+            <span
+              className={`status-badge ${
+                dashboard?.codexHooksReady ? "status-working" : "status-idle"
+              }`}
+            >
+              {dashboard?.codexHooksReady ? "Codex Hooks 已就绪" : "Codex Hooks 未就绪"}
+            </span>
+          ) : null}
         </div>
         <div className="toolbar-actions">
           <button
@@ -154,21 +178,34 @@ function App() {
             {isRefreshing ? "刷新中..." : "刷新状态"}
           </button>
           <button
-            className="secondary-button"
+            className={isFocusMode ? "primary-button" : "secondary-button"}
             onClick={() =>
-              setDrafts((current) => [...current, createWorkspaceDraft()])
+              void (isFocusMode ? exitFocusMode() : enterFocusMode())
             }
             type="button"
           >
-            新增工作区
+            {isFocusMode ? "退出小窗" : "进入小窗"}
           </button>
-          <button
-            className="primary-button"
-            onClick={() => void saveWorkspaces()}
-            type="button"
-          >
-            {isSaving ? "保存中..." : "保存"}
-          </button>
+          {!isFocusMode ? (
+            <>
+              <button
+                className="secondary-button"
+                onClick={() =>
+                  setDrafts((current) => [...current, createWorkspaceDraft()])
+                }
+                type="button"
+              >
+                新增工作区
+              </button>
+              <button
+                className="primary-button"
+                onClick={() => void saveWorkspaces()}
+                type="button"
+              >
+                {isSaving ? "保存中..." : "保存"}
+              </button>
+            </>
+          ) : null}
         </div>
       </section>
 
@@ -176,7 +213,7 @@ function App() {
 
       <section className="layout">
         <section className="panel">
-          <h2>工作区</h2>
+          <h2>{isFocusMode ? "状态看板" : "工作区"}</h2>
           <div className="workspace-list">
             {dashboard?.workspaces.map((workspace) => (
               <article className="workspace-card" key={workspace.id}>
@@ -186,13 +223,15 @@ function App() {
                     {workspace.status === "working" ? "工作中" : "空闲"}
                   </span>
                 </div>
-                <div className="root-list">
-                  {workspace.roots.map((root) => (
-                    <code className="root-chip" key={root}>
-                      {root}
-                    </code>
-                  ))}
-                </div>
+                {!isFocusMode ? (
+                  <div className="root-list">
+                    {workspace.roots.map((root) => (
+                      <code className="root-chip" key={root}>
+                        {root}
+                      </code>
+                    ))}
+                  </div>
+                ) : null}
               </article>
             ))}
             {dashboard?.workspaces.length === 0 ? (
@@ -201,52 +240,54 @@ function App() {
           </div>
         </section>
 
-        <section className="panel">
-          <h2>编辑</h2>
-          <div className="editor-list">
-            {drafts.map((draft, index) => (
-              <article className="editor-card" key={draft.id}>
-                <div className="editor-header">
-                  <strong>工作区 {index + 1}</strong>
-                  <button
-                    className="secondary-button danger-button"
-                    onClick={() =>
-                      setDrafts((current) =>
-                        current.filter((item) => item.id !== draft.id),
-                      )
-                    }
-                    type="button"
-                  >
-                    删除
-                  </button>
-                </div>
+        {!isFocusMode ? (
+          <section className="panel">
+            <h2>编辑</h2>
+            <div className="editor-list">
+              {drafts.map((draft, index) => (
+                <article className="editor-card" key={draft.id}>
+                  <div className="editor-header">
+                    <strong>工作区 {index + 1}</strong>
+                    <button
+                      className="secondary-button danger-button"
+                      onClick={() =>
+                        setDrafts((current) =>
+                          current.filter((item) => item.id !== draft.id),
+                        )
+                      }
+                      type="button"
+                    >
+                      删除
+                    </button>
+                  </div>
 
-                <label className="field">
-                  <span>名称</span>
-                  <input
-                    onChange={(event) =>
-                      updateDraft(draft.id, { name: event.currentTarget.value })
-                    }
-                    value={draft.name}
-                  />
-                </label>
+                  <label className="field">
+                    <span>名称</span>
+                    <input
+                      onChange={(event) =>
+                        updateDraft(draft.id, { name: event.currentTarget.value })
+                      }
+                      value={draft.name}
+                    />
+                  </label>
 
-                <label className="field">
-                  <span>目录</span>
-                  <textarea
-                    onChange={(event) =>
-                      updateDraft(draft.id, {
-                        rootsText: event.currentTarget.value,
-                      })
-                    }
-                    rows={4}
-                    value={draft.rootsText}
-                  />
-                </label>
-              </article>
-            ))}
-          </div>
-        </section>
+                  <label className="field">
+                    <span>目录</span>
+                    <textarea
+                      onChange={(event) =>
+                        updateDraft(draft.id, {
+                          rootsText: event.currentTarget.value,
+                        })
+                      }
+                      rows={4}
+                      value={draft.rootsText}
+                    />
+                  </label>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </section>
     </main>
   );

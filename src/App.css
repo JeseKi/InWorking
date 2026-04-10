@@ -55,6 +55,11 @@ textarea {
   gap: 20px;
 }
 
+.app-shell.pinned-mode {
+  padding: 14px;
+  gap: 14px;
+}
+
 .toolbar,
 .panel,
 .workspace-card,
@@ -78,6 +83,12 @@ textarea {
   margin: 0;
 }
 
+.title-block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .toolbar-actions,
 .editor-header,
 .workspace-header {
@@ -91,6 +102,10 @@ textarea {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
+}
+
+.pinned-mode .layout {
+  grid-template-columns: 1fr;
 }
 
 .panel {
@@ -113,6 +128,23 @@ textarea {
 .workspace-card,
 .editor-card {
   padding: 14px;
+}
+
+.pinned-mode .panel {
+  padding: 14px;
+}
+
+.pinned-mode .workspace-list {
+  margin-top: 10px;
+  gap: 10px;
+}
+
+.pinned-mode .workspace-card {
+  padding: 12px;
+}
+
+.pinned-mode .workspace-header strong {
+  font-size: 1.05rem;
 }
 
 .root-list {
@@ -214,6 +246,11 @@ textarea {
   .toolbar-actions,
   .editor-header,
   .workspace-header {
+    align-items: flex-start;
+  }
+
+  .title-block {
+    flex-direction: column;
     align-items: flex-start;
   }
 }
